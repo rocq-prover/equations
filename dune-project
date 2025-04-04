@@ -22,7 +22,6 @@
  (depends
    (ocaml (>= 4.10.0))
    (rocq-core (= "dev"))
-   (rocq-stdlib (= "dev"))
    (ocaml-lsp-server :with-dev-setup)))
 
 (package 
@@ -49,10 +48,12 @@
  (name rocq-equations-examples)
  (synopsis "Examples")
  (description "Examples of use of Equations")
- (depends rocq-equations))
+ (depends rocq-equations
+  (rocq-stdlib (= "dev"))))
 
 (package
  (name rocq-equations-tests)
  (synopsis "Technical package to run tests")
  (description "Do not install")
- (depends rocq-equations))
+ (depends rocq-equations
+  (rocq-stdlib (= "dev"))))
