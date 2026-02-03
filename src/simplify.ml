@@ -394,7 +394,7 @@ type t = string option * (Environ.env -> Evd.evar_map ref -> goal -> open_term *
 let make ?name f = (name, f)
 
 let apply (name, f) =
-  if !Equations_common.debug then
+  if Equations_common.get_debug () then
     fun env evd gl ->
       let () = check_goal ~where:"precondition" ?name env !evd gl in
       let ((ngl, c), continue, map) = f env evd gl in
@@ -819,8 +819,11 @@ SimpFun.make ~name:"solution" begin fun (env : Environ.env) (evd : Evd.evar_map 
   (* Select the correct solution lemma. *)
   let nondep = Vars.noccurn !evd 1 ty2 in
   let uinst, glu' =
-    (* If the equality is not polymorphic, the lemmas will be monomorphic as well *)
-    if EConstr.EInstance.is_empty equ then equ, glu
+    (* The lemmas take an instance only if their library is polymorphic, even
+       with a polymorphic equality *)
+    if EConstr.EInstance.is_empty equ
+       || not (Global.is_polymorphic (Names.GlobRef.ConstRef (Lazy.force EqRefs.solution_left)))
+    then EConstr.EInstance.empty, glu
     else let sigma, equ, glu = Equations_common.instance_of env !evd ~argu:equ glu in
       evd := sigma; equ, glu
   in
@@ -1042,8 +1045,9 @@ SimpFun.make ~name:"apply_noconf" begin fun (env : Environ.env) (evd : Evd.evar_
   let tB = EConstr.mkLambda (name, ty1, ty2) in
   let args = [Some tA; Some tnoconf; Some t1; Some t2; Some tB; None] in
   let inst, glu' =
-    (* If the equality is not polymorphic, the lemmas will be monomorphic as well *)
-    if EConstr.EInstance.is_empty equ then None, glu
+    (* Without a polymorphic equality, or for a monomorphic lemma, the
+       instance of the lemma is a fresh one *)
+    if EConstr.EInstance.is_empty equ || not (Global.is_polymorphic tapply_noconf) then None, glu
     else let sigma, equ, glu = Equations_common.instance_of env !evd ~argu:equ glu in
       evd := sigma; Some equ, glu
   in
@@ -1116,12 +1120,13 @@ SimpFun.make ~name:"noCycle" begin fun (env : Environ.env) (evd : Evd.evar_map r
   let tB = EConstr.mkLambda (name, ty1, ty2) in
   let args = [Some tA; Some tnocycle; Some t1; Some t2; Some tB; None] in
   let inst, glu' =
-    (* If the equality is not polymorphic, the lemmas will be monomorphic as well *)
-    if EConstr.EInstance.is_empty equ then equ, glu
+    (* Without a polymorphic equality, or for a monomorphic lemma, the
+       instance of the lemma is a fresh one *)
+    if EConstr.EInstance.is_empty equ || not (Global.is_polymorphic tapply_nocycle) then None, glu
     else let sigma, equ, glu = Equations_common.instance_of env !evd ~argu:equ glu in
-      evd := sigma; equ, glu
+      evd := sigma; Some equ, glu
   in
-  let cont, nocycle, glu' = build_app_infer_concl env evd (ctx, ty, glu) tapply_nocycle ~inst args in
+  let cont, nocycle, glu' = build_app_infer_concl env evd (ctx, ty, glu) tapply_nocycle ?inst args in
   let subst = Context_map.id_subst ctx in
   try
     let env = push_rel_context ctx env in

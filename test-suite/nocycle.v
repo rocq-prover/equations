@@ -54,7 +54,7 @@ Module NoCycle_ord.
 
   Lemma step_succ x b : noSubterm x b -> noLargeSubterm (succ x) b.
   Proof.
-    induction b; intros H.
+    induction b as [|b IHb|f IHf]; intros H.
     (* Non-recursive case. *)
     - split.
       (* Disjointness of constructors. *)
@@ -72,12 +72,12 @@ Module NoCycle_ord.
       (* Disjointness of constructors. *)
       + intros H'; noconf H'.
       (* No subterm in a non-recursive constructor. *)
-      + intros x'. apply (X _ (snd (H _))).
+      + intros x'. apply (IHf _ (snd (H _))).
   Qed.
 
   Lemma step_lim f b : forall x, noSubterm (f x) b -> noLargeSubterm (lim f) b.
   Proof.
-    induction b; intros x H.
+    induction b as [|b IHb|g IHg]; intros x H.
     (* Non-recursive case. *)
     - split.
       (* Disjointness of constructors. *)
@@ -95,19 +95,19 @@ Module NoCycle_ord.
       + intros H'; noconf H'.
         apply (fst (H x)); reflexivity.
       (* No subterm in a non-recursive constructor. *)
-      + intros x'. apply (X _ _ (snd (H _))).
+      + intros x'. apply (IHg _ _ (snd (H _))).
   Qed.
   
   Definition no_cycle x y : x = y -> noSubterm x y.
   Proof.
     intros ->.
-    induction y.
+    induction y as [|y IHy|g IHg].
     (* Non-recursive case. *)
     - exact tt.
     (* Recursive case. *)
     - apply step_succ; apply IHy.
     (* Recursive case. *)
-    - intros x. apply step_lim with (x := x). apply X.
+    - intros x. apply step_lim with (x := x). apply IHg.
   Qed.
 End NoCycle_ord.
 

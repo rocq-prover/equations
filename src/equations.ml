@@ -163,6 +163,9 @@ let define_by_eqs ~pm ~poly ~program_mode ~obligations ~tactic ~open_proof opts 
     | None -> Equations_common.equations_obligations () || program_mode
   in
   let env = Global.env () in
+  (* The universes of the generated terms which do not occur in the types of the
+     programs, e.g. the ones of the well-founded fixpoint combinator, are minimized *)
+  let poly = PolyFlags.set_solve_term_variables poly in
   let flags = { poly; obligations; open_proof; with_eqns; with_ind; allow_aliases = false;
     tactic } in
   let evm, udecl =

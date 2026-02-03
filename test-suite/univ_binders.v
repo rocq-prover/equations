@@ -80,7 +80,7 @@ Module Polymorphic.
   Check wlen_equation_2.
   Check wlen_elim.
 
-  Lemma wlen_length@{u} (l : ulist@{u} nat) : wlen l = ulength l.
+  Lemma wlen_length@{u} (l : ulist@{u} nat) : wlen@{u} l = ulength l.
   Proof. funelim (wlen l); simp ulength; congruence. Qed.
 
   Equations wmap@{u} (f : nat -> nat) (l : ulist@{u} nat) : ulist@{u} nat
@@ -90,7 +90,7 @@ Module Polymorphic.
 
   Check wmap@{Set}.
 
-  Lemma wmap_length@{u} f (l : ulist@{u} nat) : ulength (wmap f l) = ulength l.
+  Lemma wmap_length@{u} f (l : ulist@{u} nat) : ulength (wmap@{u} f l) = ulength l.
   Proof. funelim (wmap f l); simp ulength; congruence. Qed.
 
   (* Well-founded, with a with clause. The recursion is on all the arguments,
@@ -115,6 +115,8 @@ Module Polymorphic.
 End Polymorphic.
 
 Module Monomorphic.
+  Unset Universe Polymorphism.
+
   Equations mlen@{u} {A : Type@{u}} (l : list A) : nat :=
   mlen nil := 0;
   mlen (cons x xs) := S (mlen xs).
