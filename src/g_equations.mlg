@@ -369,6 +369,30 @@ GRAMMAR EXTEND Gram
     [ [ "["; l = LIST0 lconstr SEP "|"; "]" -> { l } ] ]
   ;
 
+  (* Interaction holes. Rocq's own rules for [?[id]] and [?[?id]] are
+     repeated so that they factor with the bare [?] rule. *)
+  term: LEVEL "0"
+    [ [ "?"; "["; id = identref; "]" ->
+        { CAst.make ~loc @@ CHole (Some (Glob_term.GNamedHole (false, id.CAst.v))) }
+      | "?"; "["; id = pattern_ident; "]" ->
+        { CAst.make ~loc @@ CHole (Some (Glob_term.GNamedHole (true, id.CAst.v))) }
+      | "?" ->
+        { CAst.make ~loc @@ CHole (Some (Glob_term.GNamedHole (true, Id.of_string "hole"))) }
+      | "{!"; c = lconstr; "!}" -> { Holes.candidate_hole ~loc c } ] ]
+  ;
+
+  (* A term [by tac] is a hole filled by the tactic [tac], in Equations
+     definitions. As for the [by] arguments of Rocq tactics, [tac] is parsed
+     at level 3, so that [;] still separates clauses (use [by (t1; t2)]).
+     [by { tac1. ... tacn. }] runs a script. *)
+  term: LEVEL "200"
+    [ [ "by"; open_loc = [ "{" -> { loc } ]; steps = LIST0 by_step;
+        close_loc = [ "}" -> { loc } ] ->
+        { Holes.by_hole ~loc (Holes.ByScript { open_loc = Some open_loc; steps;
+                                               close_loc = Some close_loc }) }
+      | "by"; tac = Pltac.ltac_expr LEVEL "3" -> { Holes.by_hole ~loc (Holes.ByTactic tac) } ] ]
+  ;
+
   term: LEVEL "10"
     [ [ "λ"; "{" ; layout_open_explicit; c = LIST0 equation SEP ";"; "}"; layout_close -> {
             CAst.make ~loc @@ CGenarg (Raw (Syntax.wit_equations_list, c)) } ] ]
@@ -385,8 +409,8 @@ GRAMMAR EXTEND Gram
    ]];
 
   equation:
-  [ [ "|"; pats = patterns; r = rhs -> { Pre_equation (RefinePats pats, r) }
-      | pat = pat; r = rhs -> { Pre_equation (SignPats pat, r) }
+  [ [ "|"; pats = patterns; r = rhs -> { Pre_equation (Some loc, RefinePats pats, r) }
+      | pat = pat; r = rhs -> { Pre_equation (Some loc, SignPats pat, r) }
     ] ]
   ;
 
@@ -407,7 +431,12 @@ GRAMMAR EXTEND Gram
   ;
   proto:
    [ [ id = lident; d = OPT univ_decl; l = binders2; ":"; t = Constr.lconstr;
-       reca = wf_annot; ":="; eqs = sub_equations -> { (fun r -> ((id, d, r, l, Some t, reca), eqs)) }
+       reca = wf_annot; ":="; eqs = sub_equations ->
+       { (* For a definition without clauses, the location of its header up
+            to [:=] is recorded: the quickfix for its missing clauses adds a
+            first clause after it *)
+         Holes.register_body ?name_loc:(fst id) ~header_loc:loc (not (List.is_empty eqs));
+         (fun r -> ((id, d, r, l, Some t, reca), eqs)) }
    ] ]
   ;
 
@@ -467,6 +496,10 @@ GRAMMAR EXTEND Gram
         e = sub_equations -> { Some (Refine (refs, e)) }
      | -> { None }
     ] ]
+  ;
+
+  by_step:
+    [ [ tac = Pltac.ltac_expr; "." -> { (Some loc, tac) } ] ]
   ;
 
   sub_equations:
