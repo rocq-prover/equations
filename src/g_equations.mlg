@@ -248,11 +248,102 @@ open Syntax
 
 let () = Procq.modify_keyword_state (fun kw -> CLexer.add_keyword kw "λ")
 
-let check_eqns_ident =
-  let open Procq.Lookahead in
-  to_entry "check_eqns_ident" begin
-    lk_kws ["|"; ";"]
-  end
+(** Layout (indentation-sensitive) parsing of equations, enabled by the
+    [Equations Layout] flag.
+
+    Each block of equations not delimited by braces records the column of its
+    first token. A block is closed (offside rule) when the next equation
+    (introduced by [|] or [;]) or a local [where] clause starts a new line at
+    a column strictly smaller than the block's column. Such a token is then
+    given back to the enclosing block. Blocks delimited by braces, and all
+    blocks when the flag is unset, use column [-1]: they never close by
+    layout, which is the usual greedy behavior. *)
+
+let { Goptions.get = equations_layout } =
+  Goptions.declare_bool_option_and_ref
+    ~stage:Summary.Stage.Synterp
+    ~key:["Equations"; "Layout"]
+    ~value:false
+    ()
+
+let layout_stack : int list ref = ref []
+
+let no_layout = -1
+
+let layout_top () = match !layout_stack with
+  | [] -> no_layout
+  | col :: _ -> col
+
+let layout_column (loc : Loc.t) = loc.Loc.bp - loc.Loc.bol_pos
+
+(** Is the [n]-th upcoming token (already peeked) the first one on its line,
+    and strictly to the left of the current block's column? *)
+let layout_offside n strm =
+  let col = layout_top () in
+  col <> no_layout &&
+  let prev =
+    if Int.equal n 0 then Gramlib.LStream.current_loc strm
+    else Gramlib.LStream.get_relative_loc (n - 1) strm
+  in
+  let cur = Gramlib.LStream.get_relative_loc n strm in
+  cur.Loc.line_nb > prev.Loc.line_nb_last && layout_column cur < col
+
+let layout_entry name f =
+  Procq.Entry.of_parser name
+    { Procq.Entry.parser_fun = (fun kwstate strm -> f kwstate strm; Ok ()) }
+
+(** Open a layout block whose column is the one of the next token. *)
+let layout_open = layout_entry "layout_open" (fun kwstate strm ->
+  let col =
+    if not (equations_layout ()) then no_layout
+    else match Gramlib.LStream.peek_nth kwstate 0 strm with
+      | None -> no_layout
+      | Some _ -> layout_column (Gramlib.LStream.get_relative_loc 0 strm)
+  in
+  layout_stack := col :: !layout_stack)
+
+(** Open a block delimited by braces. *)
+let layout_open_explicit = layout_entry "layout_open_explicit"
+  (fun _ _ -> layout_stack := no_layout :: !layout_stack)
+
+let layout_close = layout_entry "layout_close" (fun _ _ ->
+  match !layout_stack with
+  | [] -> ()
+  | _ :: l -> layout_stack := l)
+
+(** The stack is reset at the start of each command, in case a previous
+    parse failed and left blocks open. *)
+let layout_reset = layout_entry "layout_reset" (fun _ _ -> layout_stack := [])
+
+let peek_kw kwstate n strm = match Gramlib.LStream.peek_nth kwstate n strm with
+  | Some (Tok.KEYWORD kw | Tok.IDENT kw) -> Some kw
+  | Some Tok.EOI | None -> Some "."
+  | Some _ -> None
+
+let lookahead name f =
+  Procq.Entry.of_parser name
+    { Procq.Entry.parser_fun = (fun kwstate strm ->
+          if f kwstate strm then Ok () else Error ()) }
+
+(** Continue the current block of equations: the next token is [|], or [;]
+    followed by a token. Neither of them may be offside, except that a
+    trailing [;] before the end of the sentence is always allowed. *)
+let check_eqns_ident = lookahead "check_eqns_ident" (fun kwstate strm ->
+  match peek_kw kwstate 0 strm with
+  | Some "|" -> not (layout_offside 0 strm)
+  | Some ";" ->
+    begin match peek_kw kwstate 1 strm with
+    | Some "." -> true
+    | _ -> not (layout_offside 1 strm)
+    end
+  | _ -> false)
+
+(** A local [where] clause attaches to the current equation only if it is not
+    offside. *)
+let check_layout_where = lookahead "check_layout_where" (fun kwstate strm ->
+  match peek_kw kwstate 0 strm with
+  | Some "where" -> not (layout_offside 0 strm)
+  | _ -> false)
 }
 
 GRAMMAR EXTEND Gram
@@ -279,7 +370,7 @@ GRAMMAR EXTEND Gram
   ;
 
   term: LEVEL "10"
-    [ [ "λ"; "{" ; c = LIST0 equation SEP ";"; "}" -> {
+    [ [ "λ"; "{" ; layout_open_explicit; c = LIST0 equation SEP ";"; "}"; layout_close -> {
             CAst.make ~loc @@ CGenarg (Raw (Syntax.wit_equations_list, c)) } ] ]
   ;
 
@@ -354,7 +445,7 @@ GRAMMAR EXTEND Gram
       | p = proto -> { Inl (p (Some Syntax.Mutual)) } ] ]
   ;
   local_where:
-    [ [ "where"; w = local_where_rhs -> { w }
+    [ [ check_layout_where; "where"; w = local_where_rhs -> { w }
     ] ]
   ;
   local_wheres:
@@ -369,7 +460,7 @@ GRAMMAR EXTEND Gram
   rhs:
     [ [ ":=!"; id = identloc -> { Some (Empty id) }
 
-     | [":=" -> { () } |"=>" -> { () } ]; c = Constr.lconstr; w = local_wheres ->
+     | [":=" -> { () } | "=>" -> { () } | "⇒" -> { () } ]; c = Constr.lconstr; w = local_wheres ->
         { Some (Program (ConstrExpr c, w)) }
 
       | ["with" -> { () } ]; refs = refine; [":=" -> { () } |"=>" -> { () } ];
@@ -379,13 +470,13 @@ GRAMMAR EXTEND Gram
   ;
 
   sub_equations:
-    [ [ "{"; l = deppat_equations; "}" -> { l }
-      | l = deppat_equations -> { l }
+    [ [ "{"; layout_open_explicit; l = deppat_equations; "}"; layout_close -> { l }
+      | layout_open; l = deppat_equations; layout_close -> { l }
     ] ]
   ;
 
   equations:
-    [ [ p = proto; l = wheres -> { let ws, nts = l in
+    [ [ layout_reset; p = proto; l = wheres -> { let ws, nts = l in
                                    ((p None :: ws), nts) } ] ]
   ;
   END
