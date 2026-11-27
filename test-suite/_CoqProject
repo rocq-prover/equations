@@ -109,3 +109,8 @@ ack.v
 funelim_ack.v
 layout.v
 
+holes.v
+holes_split.v
+holes_candidates.v
+holes_missing.v
+holes_by.v

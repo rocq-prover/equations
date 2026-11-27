@@ -144,6 +144,81 @@ In other words, \cst{Classes.EqDec} might refer to \cst{Equations.Prop.Classes.E
 \coqdoccst{Equations.Type.Classes.EqDec} or \coqdoccst{Equations.HoTT.Classes.EqDec}
 depending on the logic used.
 
+\subsection{Interaction holes (experimental)}
+
+A right-hand side, or any subterm of it, can be left as a hole written
+\texttt{?}, or \texttt{?[h]} to name it. Holes that are not solved by
+elaboration do not prevent the definition from being declared: each is
+reported by an \texttt{equations-hole} warning, located at the hole, that
+shows its local context (including the functions defined by \kw{where}
+clauses) and its goal, and is then filled with the axiom
+\texttt{f\_hole : forall \{A : Type\}, A} (universe polymorphic), declared
+for this purpose when the definition of \texttt{f} has holes. The definition computes up to its holes, can be used in the rest of the
+development, and \kw{Print Assumptions} reveals that it is incomplete. Files with holes are accepted by \texttt{rocq compile};
+\texttt{-w +equations-hole} turns the warnings into errors.
+
+The types of the variables introduced by the patterns of a constructor,
+instantiated by the parameters of its inductive type, and the goals of the
+holes (and of the \texttt{by} blocks below) are put in weak-head beta-iota
+normal form: for \texttt{exist \_ n p} of type \texttt{\{ n : nat | n >= 0 \}},
+the hypothesis is \texttt{p : n >= 0} rather than
+\texttt{p : (fun n => n >= 0) n}. Only the head is reduced, so that large
+types do not blow up.
+
+When the whole right-hand side of a clause is a hole, the warning carries
+quickfixes, which IDEs such as VsRocq offer as code actions: for each
+variable of the clause's patterns whose type is an inductive type, one
+quickfix splits the clause into one clause per constructor that can match.
+\begin{verbatim}
+Equations app {A} (l l' : list A) : list A :=
+  | l, l' => ?.
+(* "split l" gives: *)
+  | nil, l' ⇒ ?
+  | (a :: l)%list, l' ⇒ ?.
+\end{verbatim}
+A hole can also hold a candidate term, written \texttt{\{! e !\}}. The
+candidate is not part of the definition (the hole is filled as above), but
+it is typechecked in the context of the hole, where recursive calls and
+functions defined by \kw{where} clauses can be used. If its type fits the
+goal, the warning offers to replace the hole by \texttt{e} (give); if it
+fits once applied to $k$ arguments, it offers to replace the hole by
+\texttt{e ? \ldots ?} with $k$ new holes (refine). Otherwise the warning
+explains why the candidate does not fit.
+\begin{verbatim}
+  | cons a l, l' => {! cons a (app l l') !}   (* give: cons a (app l l') *)
+  | cons a l, l' => {! cons !}                (* refine: cons ? ? *)
+\end{verbatim}
+
+A right-hand side, or any subterm of it, can also be given by a tactic,
+written \texttt{by tac}, or by a tactic script \texttt{by \{ tac$_1$.
+\ldots{} tac$_n$. \}}, e.g. \texttt{exist \_ n (by reflexivity)}. This is a
+hole that is filled by running the tactic on its goal, in its context
+(including the variables bound in the term), after the elaboration of the
+clauses. Outside the clauses of \Equations definitions, \texttt{by} is
+rejected. The goals left by the tactic
+(or by a failing step) are reported as holes. As for the \texttt{by}
+arguments of Rocq tactics, \texttt{tac} is parsed at level 3, so a sequence
+must be parenthesized: \texttt{by (t$_1$; t$_2$)}. In a script, each step
+applies to the first goal, as in proof mode, and in IDEs the goals before
+each step are shown when the cursor is on it, as in a proof.
+\begin{verbatim}
+  | n => by {
+      split.
+      exact n.
+      exact true.
+    }
+\end{verbatim}
+
+When the clauses of a definition are not exhaustive, the error lists all
+the missing cases, and comes with a quickfix adding the missing clauses,
+with holes as right-hand sides, after the last clause of their block
+(including blocks of \kw{with} and \kw{where} clauses). A definition can
+also be started without clauses, e.g.
+\texttt{Equations foo (n : nat) : nat := .}: the quickfix then adds a first
+clause \texttt{foo n ⇒ ?}.
+
+With \kw{Equations?}, holes become goals of the interactive proof instead.
+
 \subsection{Local Options}
 The \kw{Equations} command takes a few options using the syntax
 \[\texttt{\#[}attributes\texttt{]}~\kw{Equations}\texttt{(}opts\texttt{)} ~progs~\ldots\]

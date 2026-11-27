@@ -147,6 +147,7 @@ let define_principles ~pm (flags : flags) rec_type progs =
     build_equations ~pm flags.with_ind env !evd rec_type splits
 
 let define_by_eqs ~pm ~poly ~program_mode ~obligations ~tactic ~open_proof opts eqs nt =
+  let () = Holes.reset () in
   let with_eqns, with_ind =
     let try_bool_opt opt default =
       try List.assoc opt opts

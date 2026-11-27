@@ -1295,8 +1295,254 @@ let rec_type_ids =
             | Some (Logical (_, ids)) -> [snd ids]
             | None -> [])
 
+(** Interaction holes, see [Holes]. *)
+
+type hole = {
+  hole_name : Id.t;
+  hole_env : Environ.env;
+  hole_sigma : Evd.evar_map;
+  hole_context : named_context; (** Local context, without section variables *)
+  hole_concl : types;
+  hole_quickfixes : Quickfix.t list;
+  hole_candidate : Pp.t option;
+}
+
+(** The local context of an evar, without the section variables *)
+let local_context evi =
+  let section_length = List.length (Environ.named_context (Global.env ())) in
+  let ctx = Evd.evar_filtered_context evi in
+  fst (CList.chop (List.length ctx - section_length) ctx)
+
+(** A goal, its parts tagged so that IDEs can display it as a goal: VsRocq
+    shows the parts tagged [goal] of messages as goals, with their
+    [goal.name], [goal.hyp]otheses and [goal.concl]usion. [extra] is shown
+    after the conclusion. *)
+let pr_tagged_goal env sigma ~title ?name ?extra ctx concl =
+  (* Local functions (e.g. from [where] clauses) are shown without their body *)
+  (* and recursive prototypes without the [fixproto] marker *)
+  let rec strip_fixproto ty =
+    match EConstr.kind sigma ty with
+    | LetIn (_, b, _, t) when EConstr.isRefX env sigma (Lazy.force coq_fix_proto) b && EConstr.Vars.noccurn sigma 1 t ->
+      strip_fixproto (EConstr.Vars.lift (-1) t)
+    | _ -> ty
+  in
+  let hide_body d =
+    let open Context.Named.Declaration in
+    match d with
+    | LocalDef (na, _, ty) when EConstr.isProd sigma (Reductionops.whd_all env sigma ty) ->
+      LocalAssum (na, ty)
+    | LocalAssum (na, ty) -> LocalAssum (na, strip_fixproto ty)
+    | d -> d
+  in
+  let hyps = List.rev_map (fun d -> Printer.pr_enamed_decl env sigma None (hide_body d)) ctx in
+  let extra = match extra with
+    | Some info -> fnl () ++ fnl () ++ hov 0 info
+    | None -> mt ()
+  in
+  let lines =
+    List.map (tag "goal.hyp") hyps @
+    [str "============================";
+     tag "goal.concl" (v 0 (Printer.pr_letype_env ~goal_concl_style:true env sigma concl ++ extra))]
+  in
+  let name = match name with Some name -> tag "goal.name" name | None -> mt () in
+  v 0 (tag "goal" (title ++ name ++ str ":" ++ cut () ++ v 0 (prlist_with_sep cut (fun x -> x) lines)))
+
+let pr_hole h =
+  pr_tagged_goal h.hole_env h.hole_sigma ~title:(str "Hole ?") ~name:(Id.print h.hole_name)
+    ?extra:h.hole_candidate h.hole_context h.hole_concl
+
+let warn_hole =
+  CWarnings.create ~name:"equations-hole" ~category:equations_category
+    ~quickfix:(fun ~loc h -> h.hole_quickfixes)
+    pr_hole
+
+let warn_tactic_failure =
+  CWarnings.create ~name:"equations-tactic-failure" ~category:equations_category
+    (fun e -> hov 0 (str "The tactic failed:" ++ spc () ++ CErrors.print e))
+
+let hole_name ev sigma =
+  match Evd.evar_ident ev sigma with
+  | Some path -> Libnames.basename path
+  | None -> Id.of_string "hole"
+
+(** The proof state of a script [by { ... }] at some step, as a message
+    located at the step, for IDEs: VsRocq displays the goals of messages
+    tagged [goals.at-cursor] when the cursor is at their location. *)
+let report_proof_state env ?loc pv =
+  match loc with
+  | None -> ()
+  | Some _ when !Flags.quiet -> () (* only for interactive sessions *)
+  | Some loc ->
+    let goals, sigma = Proofview.proofview pv in
+    let goals = List.filter (fun g -> Evd.is_undefined sigma g) goals in
+    let n = List.length goals in
+    let pr_goal i g =
+      let evi = Evd.find_undefined sigma g in
+      pr_tagged_goal (Evd.evar_filtered_env env evi) sigma
+        ~title:(str "Goal " ++ int (succ i) ++ str "/" ++ int n) (local_context evi) (Evd.evar_concl evi)
+    in
+    let msg =
+      if Int.equal n 0 then str "No more goals."
+      else prlist_with_sep (fun () -> cut () ++ cut ()) (fun x -> x) (List.mapi pr_goal goals)
+    in
+    Feedback.msg_info ~loc (tag "goals.at-cursor" (v 0 msg))
+
+(** The location from the end of [from] to the end of [upto] (excluded) *)
+let span (from : Loc.t option) (upto : Loc.t option) ~upto_included =
+  match from, upto with
+  | Some from, Some upto ->
+    Some { upto with Loc.bp = from.Loc.ep; line_nb = from.Loc.line_nb_last; bol_pos = from.Loc.bol_pos_last;
+                     ep = (if upto_included then upto.Loc.ep else upto.Loc.ep - 1) }
+  | _ -> None
+
+(** Run the tactics of the holes [by tac] and [by { ... }]. Returns the goals
+    they leave, with the location where to report them and what to say. *)
+let run_hole_tactics ~poly env sigma =
+  let run ev evi (sigma, remaining) =
+    match Evd.evar_source evi with
+    | Some loc, Evar_kinds.NamedHole _ ->
+      begin match Hashtbl.find_opt Holes.tactics loc with
+      | None -> sigma, remaining
+      | Some by ->
+        let name = hole_name ev sigma in
+        let evenv = Evd.evar_filtered_env env evi in
+        let entry, pv = Proofview.init sigma [(evenv, Evd.evar_concl evi)] in
+        let apply pv tac =
+          (* As in proof mode, a step applies to the first goal *)
+          let tac = Proofview.tclFOCUS 1 1 (Ltac_plugin.Tacinterp.interp tac) in
+          let (), pv, _, _, _ = Proofview.apply ~name ~poly evenv tac pv in
+          pv
+        in
+        let pv, failed, remaining_loc =
+          match by with
+          | Holes.ByTactic tac ->
+            (match apply pv tac with
+             | pv -> pv, false, Some loc
+             | exception e when CErrors.noncritical e ->
+               warn_tactic_failure ~loc e; pv, true, Some loc)
+          | Holes.ByScript { open_loc; steps; close_loc } ->
+            (* The state before a step is shown while the cursor is in it,
+               and the final state after the last one *)
+            let rec loop pv prev = function
+              | [] ->
+                report_proof_state env ?loc:(span prev close_loc ~upto_included:true) pv;
+                pv, false
+              | (sloc, tac) :: steps ->
+                report_proof_state env ?loc:(span prev sloc ~upto_included:false) pv;
+                match apply pv tac with
+                | pv' -> loop pv' sloc steps
+                | exception e when CErrors.noncritical e ->
+                  warn_tactic_failure ?loc:sloc e; pv, true
+            in
+            let pv, failed = loop pv open_loc steps in
+            pv, failed, (match close_loc with Some _ -> close_loc | None -> Some loc)
+        in
+        let goals, _ = Proofview.proofview pv in
+        let sigma = Proofview.return pv in
+        let goals = List.filter (fun g -> Evd.is_undefined sigma g) goals in
+        let sigma = match Proofview.partial_proof entry pv with
+          | [c] -> Evd.define ev c sigma
+          | _ -> sigma
+        in
+        let info =
+          if failed then str "Goal left by the failure of the tactic."
+          else str "Goal left by the tactic."
+        in
+        sigma, List.map (fun g -> (g, remaining_loc, name, info)) goals @ remaining
+      end
+    | _ -> sigma, remaining
+  in
+  let sigma, remaining = Evd.fold_undefined run sigma (sigma, []) in
+  sigma, List.rev remaining
+
+(** The universe polymorphic axiom [f_hole : forall {A : Type}, A] filling
+    the holes of the definition of [f] *)
+let declare_hole_axiom id =
+  let name = Namegen.next_global_ident_away (Global.safe_env ()) (Nameops.add_suffix id "_hole") Id.Set.empty in
+  let sigma = Evd.from_env (Global.env ()) in
+  let sigma, u = Evd.new_univ_level_variable UState.univ_rigid sigma in
+  let aid = Id.of_string "A" in
+  let ty = Constr.mkProd (Context.make_annot (Name aid) Sorts.Relevant,
+                          Constr.mkType (Univ.Universe.make u), Constr.mkRel 1) in
+  let univs = Evd.univ_entry ~poly:(PolyFlags.of_univ_poly true) sigma in
+  let entry = Declare.parameter_entry ~univs ty in
+  let cst = Declare.declare_constant ~name ~kind:Decls.(IsAssumption Logical) (Declare.ParameterEntry entry) in
+  Impargs.declare_manual_implicits false (GlobRef.ConstRef cst) [CAst.make (Some (Name aid, true))];
+  Declare.assumption_message name;
+  GlobRef.ConstRef cst
+
+(** Report a hole and fill it with the axiom [hole] *)
+let fill_hole env sigma ev evi ?loc ~name ~qfs ?info hole =
+  let evenv = Evd.evar_filtered_env env evi in
+  let concl = Evd.evar_concl evi in
+  warn_hole ?loc { hole_name = name; hole_env = evenv; hole_sigma = sigma;
+                   hole_context = local_context evi; hole_concl = concl;
+                   hole_quickfixes = qfs; hole_candidate = info };
+  let sigma, h = Evd.fresh_global evenv sigma hole in
+  let sigma, body = Typing.checked_appvect evenv sigma h [| concl |] in
+  Evd.define ev body sigma
+
+(** Report and fill all the holes of [sigma], and the goals [remaining] left
+    by tactics, in the environment [env], with the axiom [id_hole], declared
+    when there are some. Returns the environment, with the axiom. *)
+let fill_holes ~id ?(remaining=[]) env sigma =
+  let env = ref env in
+  let hole = lazy (
+    let h = declare_hole_axiom id in
+    env := Environ.push_rel_context (Environ.rel_context !env) (Global.env ());
+    h) in
+  let fill ev evi ?loc ~name ~qfs ?info sigma =
+    let h = Lazy.force hole in
+    fill_hole !env sigma ev evi ?loc ~name ~qfs ?info h in
+  let fill_named ev evi sigma =
+    match Evd.evar_source evi with
+    | loc, Evar_kinds.NamedHole _ ->
+      let qfs = match loc with
+        | Some loc -> Holes.quickfixes loc
+        | None -> []
+      in
+      fill ev evi ?loc ~name:(hole_name ev sigma) ~qfs
+        ?info:(Option.bind loc (Hashtbl.find_opt Holes.candidate_info)) sigma
+    | _ -> sigma
+  in
+  let sigma = Evd.fold_undefined fill_named sigma sigma in
+  let sigma = List.fold_left (fun sigma (g, loc, name, info) ->
+      match Evd.find_undefined sigma g with
+      | evi -> fill g evi ?loc ~name ~qfs:[] ~info sigma
+      | exception Not_found -> sigma)
+      sigma remaining in
+  sigma, !env
+
+(** The goals of the holes in weak-head beta-iota normal form (e.g. [P x] for
+    the type of an argument of a constructor with [P := fun n => ..]): each
+    hole is replaced by a new one, with the same name and source *)
+let whd_hole_types env sigma =
+  Evd.fold_undefined (fun ev evi sigma ->
+      match Evd.evar_source evi with
+      | (_, Evar_kinds.NamedHole _) as src ->
+        let evenv = Evd.evar_filtered_env env evi in
+        let concl = Evd.evar_concl evi in
+        let concl' = Reductionops.whd_betaiota evenv sigma concl in
+        if EConstr.eq_constr sigma concl concl' then sigma
+        else
+          let sigma, ev' =
+            Evarutil.new_pure_evar ~src ~filter:(Evd.evar_filter evi)
+              ~relevance:(Evd.evar_relevance evi) (Evd.evar_hyps evi) sigma concl' in
+          let sigma = Evd.transfer_name ev ev' sigma in
+          Evd.define ev (EConstr.mkEvar (ev', Evd.evar_identity_subst evi)) sigma
+      | _ -> sigma)
+    sigma sigma
+
 let define_programs (type a) ~pm env evd udecl is_recursive fixprots (flags : flags) ?(unfold=false) programs : a hook -> a * Declare.OblState.t * Declare.Proof.t option  =
   fun hook ->
+  let env =
+    evd := whd_hole_types env !evd;
+    let sigma, remaining = run_hole_tactics ~poly:flags.poly env !evd in
+    if flags.open_proof then (evd := sigma; env)
+    else
+      let sigma, env = fill_holes ~id:(program_id (List.hd programs)) ~remaining env sigma in
+      evd := sigma; env
+  in
   let call_hook ~pm recobls p helpers uctx scope gr (hook : pm:Declare.OblState.t -> program -> term_info -> a * Declare.OblState.t) : a * Declare.OblState.t =
     (* let l =
      *   Array.map_to_list (fun (id, ty, loc, s, d, tac) -> Libnames.qualid_of_ident id) obls in
