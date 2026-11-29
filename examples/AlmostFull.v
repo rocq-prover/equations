@@ -1,6 +1,6 @@
 From Equations.Prop Require Import Equations.
 
-Require Import Examples.Fin.
+From Equations.Examples Require Import Fin.
 From Stdlib Require Import Relations Utf8.
 From Stdlib Require Import Relations Wellfounded.
 From Stdlib Require Import Setoid RelationClasses Morphisms.

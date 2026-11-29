@@ -1,4 +1,3 @@
 src/META.rocq-equations.in
 -Q _build/install/default/lib/coq/user-contrib/Equations Equations
 -I _build/install/default/lib
--Q _build/default/examples Equations.Examples
