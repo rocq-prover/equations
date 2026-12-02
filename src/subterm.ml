@@ -177,7 +177,7 @@ let derive_subterm ~pm env sigma ~poly (ind, u as indu) =
         mind_entry_variance = None;
       }
     in
-    let k = DeclareInd.declare_mutual_inductive_with_eliminations inductive (univs, ubinders) [] in
+    let k = DeclareInd.declare_mutual_inductive_with_eliminations ~poly inductive (univs, ubinders) [] in
     let () =
       let env = Global.env () in
       let sigma = Evd.from_env env in
