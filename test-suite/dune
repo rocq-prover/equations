@@ -4,6 +4,6 @@
  (package rocq-equations-tests)
  (synopsis "Equations Plugin Tests")
  (plugins rocq-runtime.plugins.extraction)
- (theories Stdlib Equations Equations.Prop Equations.Type))
+ (theories Stdlib Equations))
 
 (include_subdirs no)
