@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Run vsrocqtop in the environment of the nix-shell of this repository
+# (shell.nix), e.g. from VS Code with "vsrocq.path": ".nix/vsrocqtop".
+# See .nix/env-exec; `.nix/vsrocqtop --update-env` recomputes the saved
+# environment.
+#
+# The vsrocqtop of a VsRocq checkout in _vsrocq/ (e.g. a development branch
+# of VsRocq), when it has been built, takes precedence over the one of the
+# shell.  Build it in the shell, so that it is linked with the same OCaml and
+# Rocq as the Equations plugin that it loads (the shell has its build inputs):
+#
+#   nix-shell --run 'cd _vsrocq/language-server && make dune-files \
+#     && dune build @install'
+#
+# and rebuild it when Rocq changes (see shell.nix).  Remove its _build to go
+# back to the vsrocqtop of the shell.
+here="$(dirname "${BASH_SOURCE[0]}")"
+root="$(cd "$here/.." && pwd)"
+if [[ "${1-}" == "--update-env" ]]; then
+  exec "$here/env-exec" --update-env
+fi
+local_vsrocqtop="$root/_vsrocq/language-server/_build/install/default/bin/vsrocqtop"
+if [[ -x "$local_vsrocqtop" ]]; then
+  exec "$here/env-exec" "$local_vsrocqtop" "$@"
+fi
+exec "$here/env-exec" vsrocqtop "$@"
