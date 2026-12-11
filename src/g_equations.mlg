@@ -265,7 +265,7 @@ GRAMMAR EXTEND Gram
      [ [ b = binders -> { b } ] ]
   ;
   equations_list:
-  [ "100" RIGHTA [ 
+  [ "100" [ 
       e = equation ; check_eqns_ident ; sep = [ ";" -> { () } | -> { () } ]; eqns = equations_list -> { e :: eqns }
     | e = equation -> { [e] }
     | -> { [] } ]
@@ -288,7 +288,7 @@ GRAMMAR EXTEND Gram
    [ [ id = ident -> { (Some loc, id) } ] ] ;
 
   patterns: 
-   [ "100" RIGHTA [ pat = lconstr ; sep = [ "|" -> { () } | "," -> { () } ]; pats = patterns -> { pat :: pats } 
+   [ "100" [ pat = lconstr ; sep = [ "|" -> { () } | "," -> { () } ]; pats = patterns -> { pat :: pats } 
     | pat = lconstr -> { [pat] }
     | -> { [] }
    ]];
