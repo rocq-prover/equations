@@ -110,6 +110,21 @@ with builtins; with (import <nixpkgs> {}).lib;
 
     ## Run on push on following branches (default [ "master" ])
     push-branches = [ "main" ];
+    ## genNixActions makes the workflow run on pull_request when a pull
+    ## request changes the workflow, and on pull_request_target otherwise,
+    ## so that a pull request changing the workflow and other files ran the
+    ## jobs twice.  After regenerating .github/workflows/nix-action-default.yml,
+    ## edit it by hand:
+    ## - triggers: unfiltered pull_request and pull_request_target, with the
+    ##   types opened, synchronize and reopened;
+    ## - a first job fork-pr-approval, which rocq-core needs (all the other
+    ##   jobs depend on it), running on push, on pull_request for the
+    ##   branches of this repository and on pull_request_target for forks,
+    ##   in the environment fork-pr-ci (see the job in the current workflow).
+    ## Pull requests from forks thus run the workflow of the base branch with
+    ## the cachix secret, after a maintainer approves the deployment to the
+    ## environment fork-pr-ci (Settings > Environments, with required
+    ## reviewers); the others run their own workflow, with the secret.
   };
 
   ## Cachix caches to use in CI

@@ -15,7 +15,8 @@ let
   defaultVersion = null;
   releaseRev = v: "v${v}";
 
-  # list of core MetaRocq packages and their dependencies
+  # list of core MetaRocq packages and their dependencies (the quotation
+  # library is now in its own repository, MetaRocq/quotation)
   packages = {
     "utils" = [ ];
     "common" = [ "utils" ];
@@ -35,17 +36,11 @@ let
       "safechecker"
       "template-pcuic"
     ];
-    "quotation" = [
-      "template-rocq"
-      "pcuic"
-      "template-pcuic"
-    ];
     "translations" = [ "template-rocq" ];
     "all" = [
       "safechecker"
       "erasure"
       "translations"
-      "quotation"
     ];
   };
 
@@ -62,9 +57,11 @@ let
 
   # The plugins are now part of the safechecker and erasure packages; the
   # attributes are kept for the users of the former plugin packages.
+  # nixpkgs' rocqPackages names the template package [template].
   aliases = {
     "safechecker-plugin" = "safechecker";
     "erasure-plugin" = "erasure";
+    "template" = "template-rocq";
   };
 
   metarocq_ =
