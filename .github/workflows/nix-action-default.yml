@@ -1074,19 +1074,27 @@ jobs:
       name: Building/fetching current CI target
       run: NIXPKGS_ALLOW_UNFREE=1 nix-build --no-out-link --argstr bundle 
         "default" --argstr job "stdlib"
+env:
+  # Edited by hand after genNixActions: the PR's description, whose
+  # "MetaRocq: <version>" line .nix/config.nix reads.
+  PR_BODY: ${{ github.event.pull_request.body }}
 name: Nix CI for bundle default
 on:
   # Edited by hand after genNixActions: see the note in .nix/config.nix.
+  # "edited" reruns CI when the description changes: a rerun of the jobs
+  # would see the description of the event that started them.
   pull_request:
     types:
     - opened
     - synchronize
     - reopened
+    - edited
   pull_request_target:
     types:
     - opened
     - synchronize
     - reopened
+    - edited
   push:
     branches:
     - main

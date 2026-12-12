@@ -1,3 +1,41 @@
+## The MetaRocq that CI builds against an Equations PR (the reverse
+## dependency jobs metarocq-*): the "MetaRocq: <version>" line of the PR's
+## description, e.g.
+##   MetaRocq: #1410                                (a MetaRocq PR's head)
+##   MetaRocq: some-branch                          (a branch of MetaRocq/metarocq)
+##   MetaRocq: owner:some-branch                    (a branch of the fork owner/metarocq)
+##   MetaRocq: owner/repo:some-branch               (a branch of the fork owner/repo)
+## so that a PR that breaks MetaRocq can be tested with a MetaRocq overlay,
+## without committing a pin that must be reverted before merging.  Without
+## such a line (pushes to main, local nix-shell/nix-build) it is MetaRocq's
+## main branch; set PR_BODY to try a description locally.  The workflow
+## passes the description in PR_BODY, and an edit of the description reruns
+## CI (rerunning the jobs would not do: they see the description of the
+## event that started them).  This is the mechanism of CertiRocq's CI, whose
+## PRs choose their MetaRocq with the same kind of line; MetaRocq's 9.1 CI
+## chooses its CertiRocq PR from a link on the first line of the description.
+let
+  prBody = builtins.getEnv "PR_BODY";
+  prLines = builtins.filter builtins.isString (builtins.split "\r?\n" prBody);
+  versionFor = name: default:
+    let
+      versionOf = line: builtins.match
+        "[[:space:]]*${name}:[[:space:]]*([^[:space:]]+)[[:space:]]*" line;
+      versions = builtins.concatMap
+        (line: let m = versionOf line; in if m == null then [ ] else m) prLines;
+    in if versions == [ ] then default else builtins.head versions;
+  ## "#<PR>", "<branch>" and "<owner>:<branch>" are understood by the fetcher
+  ## of nixpkgs' Rocq packages; "<owner>/<repo>:<branch>" (a fork with another
+  ## name, e.g. one created before MetaCoq was renamed) is turned into a source
+  ## location for it.
+  sourceOf = version:
+    let m = builtins.match "([^/:]+)/([^/:]+):(.+)" version; in
+    if m == null then version
+    else { version = "dev";
+           location = { owner = builtins.elemAt m 0; repo = builtins.elemAt m 1;
+                        rev = builtins.elemAt m 2; }; };
+  metarocqVersion = sourceOf (versionFor "[Mm]eta[Rr]ocq" "main");
+in
 with builtins; with (import <nixpkgs> {}).lib;
 # let pkgs = <nixpkgs>; in
 # let ocamlPackages = pkgs.ocaml-ng.ocamlPackages_4_14;
@@ -71,7 +109,9 @@ with builtins; with (import <nixpkgs> {}).lib;
 
     ## Reverse dependencies, built against the current Equations
     coqPackages.ExtLib.override.version = "master";
-    coqPackages.metarocq.override.version = "main";
+    ## MetaRocq's main branch, or the overlay that the PR's description
+    ## chooses (see metarocqVersion above).
+    coqPackages.metarocq.override.version = metarocqVersion;
 
     ## In some cases, light overrides are not available/enough
     ## in which case you can use either
@@ -125,6 +165,10 @@ with builtins; with (import <nixpkgs> {}).lib;
     ## the cachix secret, after a maintainer approves the deployment to the
     ## environment fork-pr-ci (Settings > Environments, with required
     ## reviewers); the others run their own workflow, with the secret.
+    ## Also add back by hand its top-level env PR_BODY (the PR's description,
+    ## which chooses the MetaRocq version: see metarocqVersion above) and
+    ## the "edited" type of its pull_request and pull_request_target
+    ## triggers.
   };
 
   ## Cachix caches to use in CI

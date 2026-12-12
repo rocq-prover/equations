@@ -11,6 +11,13 @@
 Require Export Equations.Init.
 From Equations Require Import Signature.
 
+(** Loading [Corelib.Classes.SetoidTactics] sets the obligation tactic globally
+    (to [program_simpl]). We load it before setting the obligation tactics of
+    Equations (here and in [Equations.Prop.Equations]), so that loading it later,
+    e.g. through Stdlib's [Setoid], [Arith] or [Lia] after Equations, does not
+    silently reset them. Equations used to load it indirectly through Stdlib. *)
+From Corelib Require Classes.SetoidTactics.
+
 Local Open Scope equations_scope.
 
 (** Try to find a contradiction. *)

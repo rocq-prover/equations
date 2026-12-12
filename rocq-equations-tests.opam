@@ -13,6 +13,7 @@ bug-reports: "https://github.com/mattam82/Coq-Equations/issues"
 depends: [
   "dune" {>= "3.21"}
   "rocq-equations"
+  "rocq-stdlib" {= "dev"}
   "odoc" {with-doc}
 ]
 build: [

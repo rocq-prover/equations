@@ -1,4 +1,11 @@
 {
+  "coqtop.binPath": "_opam/bin",
+  "coqtop.args": [
+    "-I", "_build/install/default/lib",
+    "-Q", "_build/default/theories", "Equations",
+    "-Q", "_build/default/examples", "Equations.Examples",
+    "-Q", "_build/default/test-suite", "Equations.TestSuite"
+  ],
   "cSpell.enabledFileTypes": {
     "rocq": false
   }
