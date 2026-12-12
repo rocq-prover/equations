@@ -12,7 +12,7 @@ From Corelib Require Export Program.Wf.
 
 From Equations Require Import Init Signature.
 From Equations Require Import CoreTactics.
-From Equations.Prop Require Import Classes EqDec DepElim Constants Relations FunctionalExtensionality.
+From Equations.Prop Require Import Classes EqDec DepElim Constants Relations Funext.
 
 Generalizable Variables A R S B.
 

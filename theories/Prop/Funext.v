@@ -11,7 +11,10 @@ Set Warnings "-notation-overridden".
 From Equations Require Import Init.
 From Equations.Prop Require Import Logic.
 
-(** The polymorphic equality type used by Equations when working with equality in Type. *)
+(** Functional extensionality, as used internally by Equations (e.g. to prove the
+    unfolding lemmas of well-founded definitions). This module is deliberately not
+    named [FunctionalExtensionality], so that it does not shadow the short name of
+    [Stdlib.Logic.FunctionalExtensionality] in developments that load both. *)
 
 Section FunExt.
   Context (A : Type) (B : A -> Type).
