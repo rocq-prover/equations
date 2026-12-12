@@ -106,15 +106,14 @@ Module RoseTree.
     Equations elements' (r : t) : list A by wf r (MR lt size) :=
      | leaf a := [a]
      | node l := fn l hidebody
-
-    where fn (x : list t) (H : list_size size x < size (node l)) : list A
-      by wf x (MR lt (list_size size)) :=
-     | nil, _ := nil;
+      where fn (x : list t) (H : list_size size x < size (node l)) : list A
+        by wf x (MR lt (list_size size)) :=
+      | nil, _ := nil;
       | cons x xs, _ := elements' x ++ fn xs hidebody.
 
-    Equations elements'_def (r : t) : list A :=
-    elements'_def (leaf a) := [a];
-    elements'_def (node l) := concat (List.map elements' l).
+    Equations elements'_def : t → list A :=
+      | leaf a := [a];
+      | node l := concat (List.map elements' l).
 
     Lemma elements'_equation (r : t) : elements' r = elements'_def r.
     Proof.

@@ -222,6 +222,28 @@ The \kw{Equations} command obeys a few global options:
   be derived though and are the preferred way to reason on the
   definition.
 
+\item \texttt{Equations Layout} (experimental): enables indentation-sensitive
+  parsing of nested blocks of clauses. By default \emph{off}, in which case
+  a block of clauses introduced by \kw{with} or \kw{where} without braces
+  extends as far as possible to the right. When on, each such block records
+  the column of its first token, and a clause (starting with \texttt{|}, or
+  following a \texttt{;}) or a local \kw{where} clause that starts a new
+  line strictly to the left of that column closes the block and is
+  attached to an enclosing block instead. Hence a \kw{with} block can be
+  ended by indenting its clauses further than the enclosing ones, without
+  braces:
+\begin{verbatim}
+Equations f (n : nat) (b : bool) : nat :=
+  | S n, b with b =>
+    | true => 1
+    | false => n
+  | 0, _ => 0.
+\end{verbatim}
+  Clauses at the same column as the enclosing block's are still attached
+  to the innermost one, as without the flag. Blocks delimited by braces
+  are unaffected. Columns are byte offsets from the start of the line, so
+  a tab counts as one column.
+
 \item \texttt{Equations WithK} DEPRECATED. Use \texttt{With UIP} and
   declare your own version of the \cst{UIP} axiom as a typeclass
   instance. Governs the use of the \texttt{K} axiom.
