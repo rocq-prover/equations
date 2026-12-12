@@ -110,6 +110,14 @@ with builtins; with (import <nixpkgs> {}).lib;
 
     ## Run on push on following branches (default [ "master" ])
     push-branches = [ "main" ];
+    ## genNixActions makes the workflow run on pull_request when a pull
+    ## request changes the workflow, and on pull_request_target otherwise
+    ## (with the workflow of the base branch), so that a pull request
+    ## changing the workflow and other files ran the jobs twice.  After
+    ## regenerating .github/workflows/nix-action-default.yml, replace its
+    ## pull_request and pull_request_target triggers by a plain, unfiltered
+    ## pull_request one, as MetaRocq does (pull requests from forks then
+    ## cannot push to the equations cache, but are still built).
   };
 
   ## Cachix caches to use in CI
