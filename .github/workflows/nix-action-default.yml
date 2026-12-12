@@ -2,6 +2,18 @@ concurrency:
   cancel-in-progress: true
   group: ${{ github.workflow }}-${{ github.ref }}-${{ github.head_ref }}
 jobs:
+  # Edited by hand after genNixActions (see the note in .nix/config.nix):
+  # each pull request change runs the jobs once, on pull_request for the
+  # branches of this repository and on pull_request_target for forks, where
+  # they wait for the approval of the fork-pr-ci environment (they get the
+  # cachix secret).
+  fork-pr-approval:
+    if: github.event_name == 'push' || ((github.event_name == 'pull_request') == (github.event.pull_request.head.repo.full_name == github.repository))
+    environment: ${{ github.event_name == 'pull_request_target' && 'fork-pr-ci' || '' }}
+    runs-on: ubuntu-latest
+    steps:
+    - name: Approved
+      run: echo "Running the Nix CI for ${{ github.event_name }}"
   ExtLib:
     needs:
     - coq
@@ -945,7 +957,8 @@ jobs:
       run: NIXPKGS_ALLOW_UNFREE=1 nix-build --no-out-link --argstr bundle 
         "default" --argstr job "metarocq-utils"
   rocq-core:
-    needs: []
+    needs:
+    - fork-pr-approval
     runs-on: ubuntu-latest
     steps:
     - name: Determine which commit to initially checkout
@@ -1065,6 +1078,11 @@ name: Nix CI for bundle default
 on:
   # Edited by hand after genNixActions: see the note in .nix/config.nix.
   pull_request:
+    types:
+    - opened
+    - synchronize
+    - reopened
+  pull_request_target:
     types:
     - opened
     - synchronize
