@@ -29,12 +29,17 @@ let autounfold_ref gr =
     [Mangle Names]. With that option off, use ordinary [intro] to preserve
     its existing naming behavior. It is meant to reintroduce hypotheses whose
     binder names are user-given, e.g. after [revert]. Falls back to [intro]
-    on anonymous binders. *)
+    on anonymous binders. It fails on a goal which is an existential
+    variable (applied), which [intro] would instantiate by a product. *)
 let intro_binder_name =
   Proofview.Goal.enter begin fun gl ->
-    if not (mangle_names_enabled ()) then Tactics.intro else
     let sigma = Proofview.Goal.sigma gl in
     let concl = Proofview.Goal.concl gl in
+    let hd = fst (EConstr.decompose_app sigma (Reductionops.whd_all (Proofview.Goal.env gl) sigma concl)) in
+    if isEvar sigma hd then
+      Tacticals.tclZEROMSG (Pp.str "The goal is an existential variable.")
+    else
+    if not (mangle_names_enabled ()) then Tactics.intro else
     let name =
       match kind sigma concl with
       | Prod (na, _, _) | LetIn (na, _, _, _) -> na.Context.binder_name

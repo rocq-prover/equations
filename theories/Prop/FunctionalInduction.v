@@ -91,6 +91,13 @@ Ltac simplify_IHs_call := repeat
     cbn beta iota delta[eq_rect_r eq_rect] zeta in hyp  
   end.
 
+(** The motives of the eliminator that are not inferred (the ones of the
+    where functions) are goals after [refine_ho]: they must be given *)
+Ltac check_no_motive_goal f c :=
+  tryif (intros; lazymatch goal with |- Type => idtac | |- Prop => idtac end) then
+    fail "funelim: the eliminator of" f "also needs motives for other functions (e.g. its where functions), which cannot be inferred: apply the eliminator directly, giving them"
+  else idtac.
+
 Ltac funelim_sig_tac c Heq simpl_IHs tac :=
   let elimc := get_elim c in
   let packcall := fresh "packcall" in
@@ -114,7 +121,7 @@ Ltac funelim_sig_tac c Heq simpl_IHs tac :=
   revert_until packcall; block_goal;
   cbv zeta in packcall; revert packcall; curry;
   let elimt := make_refine elimn elimc in
-  unshelve refine_ho elimt; intros;
+  unshelve refine_ho elimt; check_no_motive_goal elimfn c; intros;
   cbv beta; simplify_dep_elim; intros_until_block;
   simplify_dep_elim;
   cbn beta iota delta [transport eq_elim eq_elim_r eq_rect pack_sigma_eq pack_sigma_eq_nondep] in *;
