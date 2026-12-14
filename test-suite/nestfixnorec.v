@@ -4,6 +4,7 @@ Set Keyed Unification.
 Require Import Stdlib.Lists.List.
 Import ListNotations.
 
+#[warnings="-register-all"]
 Inductive tree a := Node : a -> list (tree a) -> tree a.
 
 Equations elements {a} (t : tree a) : list a := {

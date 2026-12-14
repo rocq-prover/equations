@@ -163,6 +163,7 @@ Equations? irev {A : Set} {n : nat} (l : ilist A n) : ilist A n :=
 (* FIXME bug with 3 refines *)
     (* { | rec with eq_sym (add_0_r n) := *)
     (*       { | Heq := _ } }. *)
+Proof.
 apply add_0_r.
 Defined.
 Ltac match_refl :=

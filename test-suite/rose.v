@@ -51,6 +51,7 @@ Section RoseTree.
 (* end hide *)
   Context {A : Type}.
 
+  #[warnings="-register-all"]
   Inductive rose : Type :=
     | leaf (a : A) : rose
     | node (l : list rose) : rose.

@@ -29,10 +29,12 @@ Derive Subterm for nat.
 (*   hnf ; typeclasses eauto with subterm_relation : typeclass_instances. *)
 
 Lemma nocycle_nat x : S x = x -> False.
+  Proof.
   simplify ?.
 Qed.
 
 Goal forall x, S (S x) = x -> False.
+  Proof.
   intros x.
   simplify ?.
 Qed.
@@ -41,26 +43,31 @@ Inductive tree := leaf : tree | node : tree -> tree -> tree.
 Derive NoConfusion Subterm for tree.
 
 Goal forall x y, node x y = x -> False.
+  Proof.
   intros x y.
   simplify ?.
 Qed.
 
 Goal forall x y, node y (node y x) = x -> False.
+  Proof.
   intros x y.
   simplify ?.
 Qed.
 
 Goal forall x y, node y (node y x) = x -> False.
+  Proof.
   intros x y.
   simplify ?.
 Qed.
 
 Goal forall x y, x = node y (node y x) -> False.
+  Proof.
   intros x y.
   simplify ?. Show Proof.
 Qed.
 
 Goal forall x y z, x = node (node y z) (node y x) -> False.
+  Proof.
   intros x y z.
   simplify ?.
 Qed.

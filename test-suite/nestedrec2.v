@@ -3,6 +3,7 @@ From Equations.Prop Require Import Equations.
 From Stdlib Require Import Arith.
 From Stdlib Require Import Compare_dec.
 
+#[warnings="-register-all"]
 Inductive term : Set :=
 | Var (n : nat)
 | Lam (t : term)

@@ -10,7 +10,6 @@ From Stdlib Require Import Bool.Bool.
 Set Keyed Unification.
 Set Implicit Arguments.
 Set Asymmetric Patterns.
-#[warning="-unknown-option"] Set Asymmetric Patterns No Implicits.
 
 Inductive type : Set :=
 | Nat : type
@@ -45,11 +44,11 @@ Fixpoint expDenote t (e : exp t) : typeDenote t :=
 
     | BConst b => b
     | And e1 e2 => expDenote e1 && expDenote e2
-    | If _ e' e1 e2 => if expDenote e' then expDenote e1 else expDenote e2
+    | If e' e1 e2 => if expDenote e' then expDenote e1 else expDenote e2
 
-    | Pair _ _ e1 e2 => (expDenote e1, expDenote e2)
-    | Fst _ _ e' => fst (expDenote e')
-    | Snd _ _ e' => snd (expDenote e')
+    | Pair e1 e2 => (expDenote e1, expDenote e2)
+    | Fst e' => fst (expDenote e')
+    | Snd e' => snd (expDenote e')
   end.
 
 Derive NoConfusion EqDec for type.
@@ -91,6 +90,7 @@ Equations cfold {t} (e: exp t) : exp t :=
   cfold (Snd e) := smartsnd (cfold e).
 
 Lemma cfoldcorrect: forall t (e: exp t), expDenote e = expDenote (cfold e).
+ Proof.
  intros; funelim (cfold e); simpl; intros; try reflexivity;
  repeat match goal with [ H : expDenote ?e = _ |- context[expDenote ?e]] => rewrite H end;
  try (match goal with [ |- _ = expDenote ?f] => funelim f end); simpl;

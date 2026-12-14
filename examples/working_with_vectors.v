@@ -60,7 +60,7 @@ Section vectors.
 
   Lemma to_total {n} (v v' : vector n) : v = v' <-> (n, v) = (n, v').
   Proof.
-    now rewrite (eq_rew eq_refl).
+    now rw (eq_rew eq_refl).
   Qed.
 
   (* One can make toplevel transports disappear! *)
@@ -135,20 +135,20 @@ Section vectors.
   Proof.
     induction v in m, w |- *; cbn => //.
     simp vrev vrev_acc.
-    now rewrite simpl_rew (app_rew_l (n' := S n)) IHv app_assoc.
+    now rw simpl_rew (app_rew_l (n' := S n)) IHv app_assoc.
   Qed. 
 
   Lemma vrev_vrev_tail {n} (v : vector n) : vrev_tail v = vrev v.
   Proof.
-    rewrite /vrev_tail. apply eq_rew. 
-    now rewrite vrev_acc_spec app_nil_r.
+    rw /vrev_tail. apply eq_rew. 
+    now rw vrev_acc_spec app_nil_r.
   Qed.
   
   Lemma vrev_app {n m} (v : vector n) (w : vector m) : (n + m, vrev (v ++ w)) = (m + n, vrev w ++ vrev v).
   Proof.
     induction v; cbn; simp vrev app => //=.
-    - now rewrite app_nil_r.
-    - rewrite simpl_rew app_rew_r -app_assoc.
+    - now rw app_nil_r.
+    - rw simpl_rew app_rew_r -app_assoc.
       apply congr_append => //.
   Qed.
 
@@ -156,12 +156,12 @@ Section vectors.
   Proof.
     induction v; simp vrev => //=.
     apply to_total.
-    now rewrite vrev_rew vrev_app IHv app_rew_l.
+    now rw vrev_rew vrev_app IHv app_rew_l.
   Qed.
 
   Lemma vrev_tail_invol {n} (v : vector n) : vrev_tail (vrev_tail v) = v.
   Proof.
-    now rewrite !vrev_vrev_tail vrev_acc_invol.
+    now rw !vrev_vrev_tail vrev_acc_invol.
   Qed.
 
   Print Assumptions vrev_tail_invol. (* No axioms *)

@@ -1,6 +1,7 @@
 From Equations.Prop Require Import Equations.
 From Stdlib Require Import List.
 
+#[warnings="-register-all"]
 Inductive term : Set :=
 | Var (n : nat)
 | App (t : term) (l : list term).

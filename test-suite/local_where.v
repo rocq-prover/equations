@@ -88,7 +88,7 @@ baz (S n) := baz n.
 
 Set Warnings "-notation-overridden".
 
-Notation "{ x : A & y }" := (@sigma A (fun x : A => y)%type) (x at level 99) : type_scope.
+Notation "{ x : A & y }" := (@sigma A (fun x : A => y%type)) (x at level 99) : type_scope.
 Notation "{ x & y }" := (@sigma _ (fun x : _ => y)%type) (x at level 99) : type_scope.
 
 Notation "&( x , .. , y , z )" :=

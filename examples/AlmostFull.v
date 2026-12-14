@@ -12,7 +12,6 @@ From Stdlib Require Import FunctionalExtensionality.
 Set Equations Transparent.
 Set Keyed Unification.
 Set Asymmetric Patterns.
-#[warning="-unknown-option"] Set Asymmetric Patterns No Implicits.
 Local Set Firstorder Solver auto with arith core datatypes.
 
 Ltac intuition_solver ::= auto with *.
@@ -970,6 +969,7 @@ Section SCT.
     intersection (S n) := fun x y => Nat.le (fst x) (fst y) /\ intersection n (snd x) (snd y).
 
   Lemma TI_intersection_equiv k : relation_equivalence (TI k) (intersection k).
+    Proof.
     induction k.
     - intros x y. red. split. intros []. exact I. intros. exact I.
     - intros [x rx] [y ry]. simpl. split.
