@@ -80,6 +80,7 @@ f ?(10) view_discr_10_10 := 0;
 f ?(n) (view_discr_10_other n Hn) := n + 1.
 
 Goal forall n, n <> 10 -> f n = n + 1.
+  Proof.
   intros n; apply f_elim.
  (* 2 cases: 10 and not 10 *)
   all:simpl; congruence.
@@ -104,6 +105,7 @@ Proof.
 Defined.
 
 Goal forall n, n <> 10 -> f n = n + 1.
+  Proof.
   intros n; apply f_elim'.
  (* 2 cases: 10 and not 10 *)
   all:simpl; congruence.

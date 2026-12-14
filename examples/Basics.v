@@ -301,6 +301,7 @@ vrev nil := nil;
 vrev (cons a v) := vector_append_one (vrev v) a.
 
 Definition cast_vector {A n m} (v : vector A n) (H : n = m) : vector A m.
+Proof.
 intros; subst; assumption. Defined.
 
 Equations vrev_acc {A n m} (v : vector A n) (w : vector A m) : vector A (n + m) :=
@@ -437,6 +438,7 @@ Inductive Parity : nat -> Set :=
 
 (* Eval compute in (fun n => mult 2 (S n)). *)
 Definition cast {A B : Type} (a : A) (p : A = B) : B.
+  Proof.
   intros. subst. exact a.
 Defined.
   

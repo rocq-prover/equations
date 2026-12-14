@@ -48,6 +48,7 @@ Remove Hints wf_total_init : typeclass_instances.
     can unfold a fixed number of times still. *)
 #[local] 
 Instance wf_total_init_compute : forall {A}, WellFounded (@total_relation A).
+  Proof.
   exact (fun A => Acc_intro_generator 10 wf_total_init).
 Defined.
 

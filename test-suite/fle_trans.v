@@ -30,6 +30,7 @@ Fixpoint fle_trans {n : nat} {i j k : fin n} (p : fle i j) (q : fle j k) : fle i
     providing a pattern for each case. We could also let %\Equations%
     generate names for the bound variables. *)
 
+  Proof.
   dependent elimination p as [flez _ | @fles n i j p] ; [ apply flez | ].
 
   (** We know that [q] has type [fle (fs _) k]. Therefore, it

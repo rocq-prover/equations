@@ -49,6 +49,7 @@ Module RoseTree.
   Section roserec.
     Context {A : Set}.
 
+    #[warnings="-register-all"]
     Inductive t : Set :=
     | leaf (a : A) : t
     | node (l : list t) : t.

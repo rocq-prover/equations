@@ -11,6 +11,7 @@ Import ListNotations.
 
 (** A nested recursive definition of terms with lists of terms *)
 
+#[warnings="-register-all"]
 Inductive term : Set :=
 | Var (n : nat)
 | Lam (t : term)

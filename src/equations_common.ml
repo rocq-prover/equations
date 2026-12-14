@@ -624,8 +624,8 @@ let lift_list l = List.map (Vars.lift 1) l
 
 let is_transparent_constant env csts ps c =
   match Structures.PrimitiveProjections.find_opt c with
-  | None -> Cset_env.mem (QConstant.canonize env c) csts
-  | Some p -> PRset_env.mem (QProjection.Repr.canonize env p) ps
+  | None -> Cset.mem (QConstant.canonize env c) csts
+  | Some p -> PRset.mem (QProjection.Repr.canonize env p) ps
 
 let unfold_head env sigma (ids, csts, ps) c =
   let rec aux c = 
@@ -668,7 +668,7 @@ let unfold_head env sigma db t =
         with Not_found -> user_err (str "Unknown database " ++ str dbname)
       in
       let (ids, csts, ps) = Hints.Hint_db.unfolds db in
-        (Id.Set.union ids i, Cset_env.union csts c, PRset_env.union ps p)) (Id.Set.empty, Cset_env.empty, PRset_env.empty) db
+        (Id.Set.union ids i, Cset.union csts c, PRset.union ps p)) (Id.Set.empty, Cset.empty, PRset.empty) db
   in
   unfold_head env sigma st t
 

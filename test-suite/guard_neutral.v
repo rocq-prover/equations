@@ -1,8 +1,11 @@
 (* Regression tests for dependent equality simplification under the
    neutral-head guard checking of rocq-prover/rocq#22142. *)
-Module VectorTail.
-From Stdlib Require Import Arith Vectors.Vector.
+#[warnings="-warn-library-file-stdlib-vector"]
+From Stdlib Require Arith Vectors.Vector Lists.List.
 From Equations.Prop Require Import Equations.
+
+Module VectorTail.
+Import Stdlib.Arith.Arith Stdlib.Vectors.Vector.
 Import Sigma_Notations.
 
 Definition eta_vector {A} (P : forall n, Vector.t A n -> Type) :
@@ -45,8 +48,7 @@ Defined.
 End VectorTail.
 
 Module RenamingComposition.
-From Stdlib Require Import List.
-From Equations.Prop Require Import Equations.
+Import Stdlib.Lists.List.
 Import ListNotations.
 
 Set Equations With UIP.

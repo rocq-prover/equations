@@ -19,6 +19,8 @@ Inductive clos_trans {A} {R : relation A} (x : A) : A -> Prop :=
 
 Arguments clos_trans A R x y : clear implicits.
 
+Create HintDb relations.
+
 #[export]
 Hint Resolve t_step : relations.
 
