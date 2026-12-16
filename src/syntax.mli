@@ -85,7 +85,8 @@ type program = (signature * clause list) list
 and signature = identifier * EConstr.rel_context * constr (* f : Π Δ. τ *)
 and clause = Clause of Loc.t option * lhs * (clause, clause) rhs (* lhs rhs *)
 
-type pre_equation = Pre_equation of Constrexpr.constr_expr input_pats * (pre_equation, pre_equation) rhs
+(** The location is the one of the whole equation, starting at the [|] if any. *)
+type pre_equation = Pre_equation of Loc.t option * Constrexpr.constr_expr input_pats * (pre_equation, pre_equation) rhs
 
 type pre_clause = Pre_clause of Loc.t option * lhs * (pre_equation, pre_clause) rhs
 

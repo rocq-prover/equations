@@ -104,7 +104,8 @@ type program = (signature * clause list) list
 and signature = identifier * EConstr.rel_context * constr (* f : Π Δ. τ *)
 and clause = Clause of Loc.t option * lhs * (clause, clause) rhs (* lhs rhs *)
 
-type pre_equation = Pre_equation of Constrexpr.constr_expr input_pats * (pre_equation, pre_equation) rhs
+(** The location is the one of the whole equation, starting at the [|] if any. *)
+type pre_equation = Pre_equation of Loc.t option * Constrexpr.constr_expr input_pats * (pre_equation, pre_equation) rhs
 
 type pre_clause = Pre_clause of Loc.t option * lhs * (pre_equation, pre_clause) rhs
 
@@ -205,7 +206,7 @@ and pr_prerhs_aux env sigma = function
 and pr_user_rhs env sigma = pr_opt (pr_user_rhs_aux env sigma)
 and pr_prerhs env sigma = pr_opt (pr_prerhs_aux env sigma)
 
-and pr_user_clause env sigma (Pre_equation (lhs, rhs)) =
+and pr_user_clause env sigma (Pre_equation (_, lhs, rhs)) =
   pr_user_lhs env sigma lhs ++ pr_user_rhs env sigma rhs
 
 and pr_user_clauses env sigma =
@@ -551,7 +552,7 @@ let interp_eqn env sigma notations p ~avoid eqn =
       p.program_implicits
   in
   let interp_pat notations avoid = interp_pat env sigma notations ~avoid in
-  let rec aux notations avoid curpats (Pre_equation (pat, rhs)) =
+  let rec aux notations avoid curpats (Pre_equation (eqloc, pat, rhs)) =
     let loc, avoid, pats =
       match pat with
       | SignPats pat ->
@@ -573,9 +574,18 @@ let interp_eqn env sigma notations p ~avoid eqn =
           else curpats @ pats in
         loc, avoid, pats
     in
+    let hpats = match pat with
+      | SignPats p -> Holes.SignPats p
+      | RefinePats l -> Holes.RefinePats l
+    in
+    let () = Option.iter (fun pats_loc -> Holes.register_equation ~pats_loc ?loc:eqloc hpats) loc in
+    let () = match rhs with
+      | Some (Program (ConstrExpr c, ([], []))) -> Holes.register_clause ?loc:eqloc hpats c
+      | _ -> ()
+    in
     Pre_clause (loc, pats, Option.map (interp_rhs notations avoid pats) rhs)
-  and aux2 notations avoid (Pre_equation (pat, rhs)) =
-    Pre_equation (pat, Option.map (interp_rhs' notations avoid) rhs)
+  and aux2 notations avoid (Pre_equation (eqloc, pat, rhs)) =
+    Pre_equation (eqloc, pat, Option.map (interp_rhs' notations avoid) rhs)
   and interp_rhs' notations avoid = function
     | Refine (c, eqs) ->
       let avoid = Id.Set.union avoid (ids_of_pats env sigma None c) in
@@ -660,7 +670,7 @@ let interp_eqn env sigma notations p ~avoid eqn =
   in aux notations avoid [] eqn
 
 let is_recursive i : pre_equation wheres -> bool = fun eqs ->
-  let rec occur_eqn (Pre_equation (_, rhs)) =
+  let rec occur_eqn (Pre_equation (_, _, rhs)) =
     match rhs with
     | Some (Program (c,w)) ->
       (match c with
