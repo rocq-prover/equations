@@ -1295,6 +1295,24 @@ let rec_type_ids =
             | Some (Logical (_, ids)) -> [snd ids]
             | None -> [])
 
+(* Restrict the universes to those of the programs and the declared ones
+   before checking them against the universe declaration, as Rocq's
+   definitions do: the elaboration leaves auxiliary universes that the
+   programs do not mention, e.g. the one of [program_sort], the sort of
+   their type. Minimize again afterwards: the auxiliary universes may have
+   prevented the minimization of the ones of the programs (e.g. [u <= l] and
+   [l <= l'] for an unused [l'] above [Set], which keeps [l] from being
+   collapsed to [u]). *)
+let restrict_to_programs sigma programs =
+  let used =
+    List.fold_left (fun init p ->
+        let init = EConstr.universes_of_constr ~init sigma p.program_term in
+        EConstr.universes_of_constr ~init sigma (program_type p))
+      (Sorts.Quality.Set.empty, Univ.Level.Set.empty) programs
+  in
+  let sigma = Evd.restrict_ustate sigma (snd used) in
+  Evd.minimize_universes sigma
+
 let define_programs (type a) ~pm env evd udecl is_recursive fixprots (flags : flags) ?(unfold=false) programs : a hook -> a * Declare.OblState.t * Declare.Proof.t option  =
   fun hook ->
   let call_hook ~pm recobls p helpers uctx scope gr (hook : pm:Declare.OblState.t -> program -> term_info -> a * Declare.OblState.t) : a * Declare.OblState.t =
@@ -1312,6 +1330,7 @@ let define_programs (type a) ~pm env evd udecl is_recursive fixprots (flags : fl
     let sigma = demote_declared_universes sigma in
     let sigma = Evd.minimize_universes sigma in
     let sigma = Evarutil.nf_evar_map_undefined sigma in
+    let sigma = restrict_to_programs sigma programs in
     let uentry = UState.check_univ_decl ~poly:flags.poly (Evd.ustate sigma) udecl in
     let () =
       if !Equations_common.debug then
