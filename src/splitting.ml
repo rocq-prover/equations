@@ -1295,6 +1295,34 @@ let rec_type_ids =
             | Some (Logical (_, ids)) -> [snd ids]
             | None -> [])
 
+(* The universes of all the components of the programs, their sorts included
+   (e.g. [program_sort], which the fixpoints of mutual programs use). *)
+let universes_of_programs sigma programs =
+  let used = ref Univ.Level.Set.empty in
+  let collect c =
+    used := snd (EConstr.universes_of_constr ~init:(Sorts.Quality.Set.empty, !used) sigma c);
+    c
+  in
+  let () = List.iter (fun p -> ignore (map_program collect p)) programs in
+  !used
+
+(* The universes of the terms of the programs and of their types. *)
+let universes_of_program_terms sigma programs =
+  let used =
+    List.fold_left (fun init p ->
+        let init = EConstr.universes_of_constr ~init sigma p.program_term in
+        EConstr.universes_of_constr ~init sigma (program_type p))
+      (Sorts.Quality.Set.empty, Univ.Level.Set.empty) programs
+  in
+  snd used
+
+(* Restrict the universes to [used] and the declared ones, and minimize again:
+   the removed universes may have prevented the minimization of the others
+   (e.g. [u <= l] and [l <= l'] for an unused [l'] above [Set], which keeps
+   [l] from being collapsed to [u]). *)
+let restrict_and_minimize sigma used =
+  Evd.minimize_universes (Evd.restrict_ustate sigma used)
+
 let define_programs (type a) ~pm env evd udecl is_recursive fixprots (flags : flags) ?(unfold=false) programs : a hook -> a * Declare.OblState.t * Declare.Proof.t option  =
   fun hook ->
   let call_hook ~pm recobls p helpers uctx scope gr (hook : pm:Declare.OblState.t -> program -> term_info -> a * Declare.OblState.t) : a * Declare.OblState.t =
@@ -1312,7 +1340,17 @@ let define_programs (type a) ~pm env evd udecl is_recursive fixprots (flags : fl
     let sigma = demote_declared_universes sigma in
     let sigma = Evd.minimize_universes sigma in
     let sigma = Evarutil.nf_evar_map_undefined sigma in
-    let uentry = UState.check_univ_decl ~poly:flags.poly (Evd.ustate sigma) udecl in
+    (* The elaboration leaves auxiliary universes that the programs do not
+       mention: drop them. *)
+    let sigma = restrict_and_minimize sigma (universes_of_programs sigma programs) in
+    (* The universe declaration is checked against the universes of the
+       programs' terms and types and the declared ones, as Rocq's definitions
+       do, not against the ones of their sort annotations, e.g. [program_sort],
+       the sort of their type, above their universes. *)
+    let uentry =
+      let sigma = restrict_and_minimize sigma (universes_of_program_terms sigma programs) in
+      UState.check_univ_decl ~poly:flags.poly (Evd.ustate sigma) udecl
+    in
     let () =
       if !Equations_common.debug then
         Feedback.msg_debug (str"Defining programs, before simplify_evars " ++ pr_programs env sigma programs);
