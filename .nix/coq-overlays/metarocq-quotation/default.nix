@@ -1,7 +1,7 @@
 {
   lib,
   mkCoqDerivation,
-  metarocq-template-rocq,
+  metarocq-template,
   metarocq-pcuic,
   metarocq-template-pcuic,
   version ? null,
@@ -23,7 +23,7 @@ mkCoqDerivation {
   releaseRev = v: "v${v}";
 
   propagatedBuildInputs = [
-    metarocq-template-rocq
+    metarocq-template
     metarocq-pcuic
     metarocq-template-pcuic
   ];

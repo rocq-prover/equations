@@ -100,6 +100,8 @@ with builtins; with (import <nixpkgs> {}).lib;
     ## You can override Rocq and other Rocq rocqPackages
     ## through the following attribute
     rocqPackages.rocq-core.override.version = "master";
+    ## Stdlib master depends on micromega-plugin master
+    rocqPackages.micromega-plugin.override.version = "master";
     rocqPackages.stdlib.override.version = "master";
     coqPackages.coq.override.version = "master";
     coqPackages.stdlib.override.version = "master";
