@@ -4,6 +4,6 @@
  (package rocq-equations-tests)
  (synopsis "Equations Plugin Tests")
  (plugins rocq-runtime.plugins.extraction rocq-runtime.plugins.ltac2)
- (theories Stdlib Ltac2 Equations))
+ (theories micromega_plugin Stdlib Ltac2 Equations))  ; we need micromega_plugin because dune is unfortunately unable to handle transitive dependencies
 
 (include_subdirs no)
