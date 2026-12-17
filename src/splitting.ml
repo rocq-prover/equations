@@ -724,7 +724,7 @@ let define_mutual_nested_csts flags env evd get_prog progs =
           declare_constant p.program_id body (Some ty) ~poly:flags.poly
             !evd ~kind:Decls.(IsDefinition Fixpoint) in
         evd := evm;
-        Impargs.declare_manual_implicits false (GlobRef.ConstRef kn) p.program_impls;
+        Impargs.declare_manual_implicits SuperGlobal (GlobRef.ConstRef kn) p.program_impls;
         (p, prog, e)) nested in
   mutual, nested
 
@@ -800,7 +800,7 @@ let make_programs env evd flags ?(define_constants=false) programs =
            ~poly:flags.poly !evd ~kind:Decls.(IsDefinition Definition)
        in
        evd := evm;
-       let () = Impargs.declare_manual_implicits false (GlobRef.ConstRef cst) p.program_impls in
+       let () = Impargs.declare_manual_implicits SuperGlobal (GlobRef.ConstRef cst) p.program_impls in
        let () = Declare.definition_message p.program_id in
        e
      else term

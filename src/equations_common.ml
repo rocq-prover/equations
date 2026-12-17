@@ -344,7 +344,7 @@ let declare_mutual ~poly mutual evd =
           !evd ~kind:Decls.(IsDefinition Fixpoint)
       in
       evd := evm;
-      let () = Impargs.declare_manual_implicits false (GlobRef.ConstRef kn) p.program_impls in
+      let () = Impargs.declare_manual_implicits SuperGlobal (GlobRef.ConstRef kn) p.program_impls in
       (p, prog, term)) mutual
   in
   !evd, mutual
